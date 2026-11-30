@@ -32,7 +32,6 @@ import {
   getHabitsForDate,
 } from "@/utils/schedule";
 
-import { AccountSheet } from "@/components/AccountSheet";
 import { CalendarNowCard } from "@/components/CalendarNowCard";
 import { CompletionSummary } from "@/components/CompletionSummary";
 import { HabitActionSheet } from "@/components/HabitActionSheet";
@@ -76,7 +75,6 @@ export default function HomeScreen() {
   const router = useRouter();
   const pathSegments = useSegments() as string[];
   const user = useAuthStore((s) => s.user);
-  const signOut = useAuthStore((s) => s.signOut);
   const habits = useHabitStore((s) => s.habits);
   const logs = useLogStore((s) => s.logs);
   const activeRoutineSession = useRoutineSessionStore((s) => s.activeSession);
@@ -86,10 +84,9 @@ export default function HomeScreen() {
   const decrementCount = useLogStore((s) => s.decrementCount);
   const startRoutineSession = useRoutineSessionStore((s) => s.startSession);
 
-  const showCalendar = useCalendarStore((s) => s.connected);
+  const showCalendar = useCalendarStore((s) => s.connected && s.showOnHome);
   const calendarEvents = useCalendarStore((s) => s.events);
 
-  const [accountOpen, setAccountOpen] = useState(false);
   const [actionHabitId, setActionHabitId] = useState<string | null>(null);
   const actionHabit = habits.find((h) => h.id === actionHabitId) ?? null;
   const { confirmDelete } = useDeleteHabit();
@@ -170,11 +167,6 @@ export default function HomeScreen() {
     [startRoutineSession],
   );
 
-  const handleSignOut = () => {
-    setAccountOpen(false);
-    signOut().catch(console.error);
-  };
-
   const openNewHabit = () => router.push("/(app)/habit/new");
 
   const afterSheetCloses = (fn: () => void) => {
@@ -234,18 +226,17 @@ export default function HomeScreen() {
             </Pressable>
           ) : null}
           <Pressable
-            onPress={() => setAccountOpen(true)}
+            onPress={() => router.push("/(app)/settings")}
             accessibilityRole="button"
-            accessibilityLabel="Account"
+            accessibilityLabel="Settings"
             style={({ pressed }) => [
               styles.iconButton,
               styles.accountButton,
-              accountOpen && styles.accountButtonActive,
               pressed && styles.pressed,
             ]}
           >
             <Ionicons
-              name="person-outline"
+              name="settings-outline"
               size={22}
               color={colors.textPrimary}
             />
@@ -395,13 +386,6 @@ export default function HomeScreen() {
         onView={handleView}
         onDelete={handleDelete}
       />
-
-      <AccountSheet
-        visible={accountOpen}
-        email={user?.email}
-        onClose={() => setAccountOpen(false)}
-        onSignOut={handleSignOut}
-      />
     </SafeAreaView>
   );
 }
@@ -459,9 +443,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 2,
     borderColor: "#34344f",
-  },
-  accountButtonActive: {
-    borderColor: colors.primary,
   },
   newButton: {
     backgroundColor: colors.primary,
