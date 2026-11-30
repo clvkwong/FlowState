@@ -23,8 +23,8 @@ interface CompletionSummaryProps {
 function getMessage(completed: number, total: number): string {
   const left = total - completed;
   if (left === 0) return "Everything done. Take the win.";
-  if (completed === 0) return "Fresh start — knock out the first one.";
-  return `Nice momentum. ${left} more to clear the board.`;
+  if (completed === 0) return "Fresh start — go get one.";
+  return "Nice momentum. Keep going.";
 }
 
 export function CompletionSummary({
@@ -42,62 +42,74 @@ export function CompletionSummary({
       accessible
       accessibilityLabel={`${completed} of ${total} habits done ${dayLabel}`}
     >
-      <View style={styles.header}>
-        <Text style={styles.count}>
-          {completed}
-          <Text style={styles.of}> / {total}</Text>
-        </Text>
-        <View style={[styles.badge, allDone && styles.badgeDone]}>
-          <Text style={[styles.badgeText, allDone && styles.badgeTextDone]}>
-            {allDone ? "PERFECT DAY" : `${total - completed} LEFT`}
+      <Text style={styles.count}>
+        {completed}
+        <Text style={styles.of}>/{total}</Text>
+      </Text>
+      <View style={styles.right}>
+        <View style={styles.topRow}>
+          <Text style={styles.message} numberOfLines={1}>
+            {message ?? getMessage(completed, total)}
           </Text>
+          <View style={[styles.badge, allDone && styles.badgeDone]}>
+            <Text style={[styles.badgeText, allDone && styles.badgeTextDone]}>
+              {allDone ? "PERFECT" : `${total - completed} LEFT`}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.segments}>
+          {segments.map((s) => (
+            <View
+              key={s.habitId}
+              style={[
+                styles.segment,
+                {
+                  backgroundColor: s.completed
+                    ? getHabitAccent(s.type)
+                    : withOpacity(colors.textSecondary, 0.18),
+                },
+              ]}
+            />
+          ))}
         </View>
       </View>
-      <View style={styles.segments}>
-        {segments.map((s) => (
-          <View
-            key={s.habitId}
-            style={[
-              styles.segment,
-              {
-                backgroundColor: s.completed
-                  ? getHabitAccent(s.type)
-                  : withOpacity(colors.textSecondary, 0.18),
-              },
-            ]}
-          />
-        ))}
-      </View>
-      <Text style={styles.message}>{message ?? getMessage(completed, total)}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Single row (~68px) so the habit list stays above the fold.
   container: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
-    padding: 20,
+    borderRadius: borderRadius.lg,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
     gap: 14,
   },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-  },
   count: {
-    fontSize: 64,
-    lineHeight: 64,
+    fontSize: 40,
+    lineHeight: 44,
     fontWeight: "800",
     color: colors.textPrimary,
   },
   of: {
-    fontSize: 28,
+    fontSize: 20,
     color: colors.textSecondary,
   },
+  right: {
+    flex: 1,
+    gap: 8,
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   badge: {
-    paddingHorizontal: 14,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: borderRadius.pill,
     backgroundColor: withOpacity(colors.primary, 0.22),
   },
@@ -106,9 +118,9 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     ...typography.caption,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "800",
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
     color: colors.routineLabel,
   },
   badgeTextDone: {
@@ -116,17 +128,17 @@ const styles = StyleSheet.create({
   },
   segments: {
     flexDirection: "row",
-    gap: 6,
+    gap: 5,
   },
   segment: {
     flex: 1,
-    height: 12,
+    height: 10,
     borderRadius: borderRadius.pill,
   },
   message: {
-    ...typography.body,
-    fontSize: 15,
-    fontWeight: "600",
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
     color: colors.textSecondary,
   },
 });

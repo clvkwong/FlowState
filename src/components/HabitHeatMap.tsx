@@ -5,7 +5,6 @@ import {
   borderRadius,
   colors,
   getHabitAccent,
-  spacing,
   typography,
   withOpacity,
 } from "@/constants/theme";
@@ -46,57 +45,44 @@ export function HabitHeatMap({ habit, logs, days = 21 }: HabitHeatMapProps) {
                 : withOpacity(accent, 0.18),
           },
         ]}
-        accessibilityLabel={`${cell.date}: ${cell.completed ? "completed" : "not completed"}`}
       />
     );
   }, []);
 
+  // One row: strip + count at its end, so home-screen cards stay short.
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.label}>Last {days} days</Text>
-        <Text style={[styles.value, { color: accent }]}>
-          {completedDays}/{days}
-        </Text>
-      </View>
-      <View style={styles.grid}>
-        <View style={styles.row}>{cells.map(renderCell)}</View>
-      </View>
+    <View
+      style={styles.container}
+      accessible
+      accessibilityLabel={`Last ${days} days: ${completedDays} of ${days} done`}
+    >
+      <View style={styles.row}>{cells.map(renderCell)}</View>
+      <Text style={[styles.value, { color: accent }]}>
+        {completedDays}/{days}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
-  },
-  header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 10,
   },
-  label: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 1.2,
-    fontWeight: "700",
+  row: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 3,
   },
   value: {
     ...typography.caption,
-    fontWeight: "700",
-  },
-  grid: {
-    flexDirection: "column",
-    rowGap: spacing.xs,
-  },
-  row: {
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "space-between",
+    minWidth: 34,
+    textAlign: "right",
+    fontWeight: "800",
   },
   cell: {
-    width: "4%",
+    flex: 1,
     aspectRatio: 1,
     borderRadius: borderRadius.sm / 3,
     borderWidth: 2,
