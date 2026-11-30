@@ -19,7 +19,8 @@ interface CalendarNowCardProps {
 /**
  * Home-screen strip showing what's on the user's Google Calendar right now.
  * Kept to ~76px so habits stay above the fold; tap to expand the rest of
- * today's agenda. Only rendered when the calendar is connected.
+ * today's agenda. Only rendered when the calendar is connected and
+ * "Show on Home" is on (both set in Settings).
  */
 export function CalendarNowCard({ events, now }: CalendarNowCardProps) {
   const [expanded, setExpanded] = useState(false);

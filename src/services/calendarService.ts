@@ -7,6 +7,8 @@ import type { CalendarEvent } from "@/types/calendar";
  * Replace with a real fetch once Google OAuth for Calendar is wired up.
  */
 export async function fetchTodayEvents(now: Date = new Date()): Promise<CalendarEvent[]> {
+  // Fake network + OAuth latency so the Settings "Connecting…" state shows.
+  await new Promise((resolve) => setTimeout(resolve, 700));
   return buildMockDay(now);
 }
 
