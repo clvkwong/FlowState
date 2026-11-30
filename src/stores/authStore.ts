@@ -19,6 +19,10 @@ import {
   useFocusStore,
 } from "@/stores/focusStore";
 import {
+  clearCalendarStorePersist,
+  useCalendarStore,
+} from "@/stores/calendarStore";
+import {
   clearRoutineSessionStorePersist,
   rehydrateRoutineSessionStore,
   useRoutineSessionStore,
@@ -75,6 +79,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signOut: async () => {
     const userId = get().user?.uid;
     await authService.signOut();
+    // Google Calendar access belongs to this FlowState user: revoke it.
+    await useCalendarStore.getState().disconnect();
+    useCalendarStore.getState().reset();
+    clearCalendarStorePersist();
     useHabitStore.getState().reset();
     useLogStore.getState().reset();
     useRoutineSessionStore.getState().reset();

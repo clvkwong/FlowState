@@ -15,3 +15,7 @@ export function getFocusPersistKey(): string {
 export function getRoutineSessionPersistKey(): string {
   return `flowstate-routine-session`;
 }
+
+export function getCalendarPersistKey(): string {
+  return `flowstate-calendar`;
+}
