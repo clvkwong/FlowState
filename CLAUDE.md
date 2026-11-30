@@ -25,6 +25,7 @@ Plus **Focus mode**: one-off timed sessions on a single task (not a habit, never
 ### Auth
 
 - Email + password only. No OAuth, no magic links, no social login.
+- Exception, not app sign-in: Google Sign-In (`@react-native-google-signin/google-signin`) is used only to get read-only Google Calendar permission. See `docs/google-calendar.md`.
 - Firebase Auth handles sessions. Persist auth state across app restarts via MMKV.
 
 ### Data sync strategy
@@ -32,13 +33,15 @@ Plus **Focus mode**: one-off timed sessions on a single task (not a habit, never
 - **On explicit sign-in / sign-up**: fetch all user data from Firestore once. Overwrite local Zustand stores.
 - **On auth session restore** (app relaunch): rehydrate Zustand stores from MMKV — no Firestore read.
 - **No real-time listeners**. Do not use onSnapshot or subscribe to live updates.
+- **Google Calendar** is not stored in Firestore. The current event is fetched from the Calendar API when the cached answer is stale (5 min, or the event ended) and on app foreground.
 - **Mutations**: write to Firestore first, then update local Zustand store on success (MMKV persist follows automatically).
 - Offline writes are not required in v1.
 
 ### State
 
 - All app state lives in Zustand. Firebase is the source of truth but is only read on explicit sign-in.
-- Separate stores: `authStore`, `habitStore`, `logStore`, `focusStore`
+- Separate stores: `authStore`, `habitStore`, `logStore`, `focusStore`, `calendarStore`
+- `calendarStore` persists only the "Show on Home" switch; the Google session lives in the native Google Sign-In SDK
 - `habitStore`, `logStore` and `focusStore` use Zustand `persist` with MMKV, scoped per `userId`
 - `focusStore` holds the user's completed `FocusSession` logs plus at most one in-progress session (local only until it ends)
 
@@ -200,8 +203,8 @@ Bold, high-energy, gamified. Inspired by Streaks and Duolingo — reward complet
 - Delete focus session: branded `ConfirmDialog` ("Keep it" / "Delete") previewing how the 7-day total and focus streak change (`useDeleteFocusSession`).
 - New focus session (`focus/new`, modal): task (required), description (optional, 200 chars), timer presets 15/25/45/60 min plus a ±5 min stepper (snaps to multiples of 5); tap the time to type any hours + minutes on the number pad (1 min–23 h 59 min), like routine step durations.
 - Focus timer (`focus/[sessionId]`, full-screen modal): one task, countdown ring in focus amber, pause/resume (no +5 min: the timer runs into overtime instead). At the planned time it keeps going into overtime (ring refills in check green, counts `+m:ss`). Only the "Finish session" CTA saves a session; closing the screen leaves it running (Resume banner on the Focus tab). A Discard button (trash, top right, branded `ConfirmDialog`) throws the session away: nothing saved, stats untouched. Every logged session — completed or finished early — gets the celebration screen: streak, sessions today and the 7-day total, with Done / Another round.
-- Settings (`settings`, pushed from the home header's gear button): Account (avatar + signed-in email), Integrations → Google Calendar card (**UI mock** — `services/calendarService.ts` returns fake events, `calendarStore` is not persisted). Not connected → primary "Connect Google Calendar" CTA (shows "Connecting…"); connected → status (events today / still ahead), "Show on Home" switch and Disconnect (branded `ConfirmDialog`). All calendar setup lives here, not on Home. Sign out (danger pill) sits at the bottom.
-- Google Calendar "Now" card (`CalendarNowCard`): on Home only when connected and "Show on Home" is on, today only, under the week strip. Shows the current event (live dot, minutes left, time range, progress bar, "Next …"), or a free window / clear state; tap to expand today's remaining agenda. Kept compact (~76px) so habits stay above the fold.
+- Settings (`settings`, pushed from the home header's gear button): Account (avatar + signed-in email), Integrations → Google Calendar card. Not connected → primary "Connect Google Calendar" CTA (shows "Connecting…"); connected → status (Google email + current event or "nothing on right now"), "Show on Home" switch and Disconnect (branded `ConfirmDialog`). Builds without Google client IDs show "Not set up in this build". Sign out (danger pill) sits at the bottom and also revokes Google Calendar access.
+- Google Calendar "Now" card (`CalendarNowCard`, `useCurrentCalendarEvent`): on Home only when connected, "Show on Home" is on, it's today, and there is an event happening right now (timed, not "free", not declined; earliest-ending if several). Shows live dot, minutes left, title, time range, progress bar, location. Nothing is shown otherwise. Kept compact (~76px) so habits stay above the fold.
 - Home header is kept tight so at least two habits are tappable without scrolling: one-row `CompletionSummary`, 58px week strip, 36px filter pills, single-row 21-day strip on habit cards.
 - Home schedule: week strip (today ±3 days) and time-of-day pills. Today defaults to "Up next" (current window onward + Anytime); earlier windows collapse into one "still open" banner. Sections run Morning → Afternoon → Evening → Anytime, incomplete first, then the user's order (`compareHabits`: order → createdAt → name → id). Reorder screen (`habit/reorder`, header button) moves habits within each time-of-day section. Other days are view-only. Windows: morning < 12:00, afternoon 12–17, evening ≥ 17 (`utils/schedule.ts`).
 

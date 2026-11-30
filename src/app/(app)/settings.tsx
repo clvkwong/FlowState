@@ -17,7 +17,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useAuthStore } from "@/stores/authStore";
 import { useCalendarStore } from "@/stores/calendarStore";
 import { useNow } from "@/hooks/useNow";
-import { getRemainingEvents } from "@/utils/calendar";
+import { useCurrentCalendarEvent } from "@/hooks/useCurrentCalendarEvent";
 
 /** App settings: account (email, sign out) and the (mock) Google Calendar integration. */
 export default function SettingsScreen() {
@@ -26,31 +26,31 @@ export default function SettingsScreen() {
   const email = useAuthStore((s) => s.user?.email);
   const signOut = useAuthStore((s) => s.signOut);
   const initial = email?.trim().charAt(0).toUpperCase() || "?";
-  const connected = useCalendarStore((s) => s.connected);
+  const calendarStatus = useCalendarStore((s) => s.status);
+  const calendarEmail = useCalendarStore((s) => s.email);
+  const calendarError = useCalendarStore((s) => s.error);
   const showOnHome = useCalendarStore((s) => s.showOnHome);
-  const events = useCalendarStore((s) => s.events);
   const connect = useCalendarStore((s) => s.connect);
   const disconnect = useCalendarStore((s) => s.disconnect);
   const setShowOnHome = useCalendarStore((s) => s.setShowOnHome);
 
-  const [connecting, setConnecting] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
-  const handleConnect = async () => {
-    setConnecting(true);
-    try {
-      await connect();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setConnecting(false);
-    }
-  };
+  // Same hook as Home: restores the Google session and fetches what's on now.
+  const currentEvent = useCurrentCalendarEvent(now);
+  const configured = useCalendarStore((s) => s.configured);
+  const connected = calendarStatus === "connected";
+  const connecting = calendarStatus === "connecting";
 
-  const left = getRemainingEvents(events, now).length;
-  const status = connected
-    ? `${events.length} ${events.length === 1 ? "event" : "events"} today · ${left} still ahead`
-    : "Not connected";
+  const status = !configured
+    ? "Not set up in this build"
+    : connected
+      ? currentEvent
+        ? `${calendarEmail} · now: ${currentEvent.title}`
+        : `${calendarEmail} · nothing on right now`
+      : calendarStatus === "unknown"
+        ? "Checking…"
+        : "Not connected";
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
@@ -117,9 +117,9 @@ export default function SettingsScreen() {
           </View>
 
           <Text style={styles.body}>
-            See what's on right now at the top of Home, and spot the free
-            windows to fit your habits in. Read-only: FlowState never changes
-            your calendar.
+            Shows the event you're in right now at the top of Home.
+            Read-only: FlowState never changes your calendar, and this is
+            separate from your FlowState sign-in.
           </Text>
 
           {connected ? (
@@ -159,14 +159,14 @@ export default function SettingsScreen() {
             </>
           ) : (
             <Pressable
-              onPress={handleConnect}
-              disabled={connecting}
+              onPress={() => connect().catch(console.error)}
+              disabled={connecting || !configured}
               accessibilityRole="button"
               accessibilityLabel="Connect Google Calendar"
               style={({ pressed }) => [
                 styles.connect,
                 pressed && styles.pressed,
-                connecting && styles.connecting,
+                (connecting || !configured) && styles.connecting,
               ]}
             >
               {connecting ? (
@@ -181,9 +181,9 @@ export default function SettingsScreen() {
           )}
         </View>
 
-        <Text style={styles.footnote}>
-          Preview: this integration uses sample events for now.
-        </Text>
+        {calendarError ? (
+          <Text style={styles.error}>{calendarError}</Text>
+        ) : null}
 
         <Pressable
           onPress={() => signOut().catch(console.error)}
@@ -206,7 +206,7 @@ export default function SettingsScreen() {
         onCancel={() => setConfirmDisconnect(false)}
         onConfirm={() => {
           setConfirmDisconnect(false);
-          disconnect();
+          disconnect().catch(console.error);
         }}
       />
     </SafeAreaView>
@@ -397,10 +397,10 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.textPrimary,
   },
-  footnote: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textSecondary,
+  error: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.danger,
     textAlign: "center",
     marginTop: spacing.sm,
   },

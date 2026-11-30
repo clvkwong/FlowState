@@ -41,6 +41,7 @@ import { ScheduleSectionHeader } from "@/components/ScheduleSectionHeader";
 import { SwipeableHabitRow } from "@/components/SwipeableHabitRow";
 import { WeekStrip } from "@/components/WeekStrip";
 import { useDeleteHabit } from "@/hooks/useDeleteHabit";
+import { useCurrentCalendarEvent } from "@/hooks/useCurrentCalendarEvent";
 import { useNow } from "@/hooks/useNow";
 import type { Habit } from "@/types/habit";
 
@@ -84,8 +85,7 @@ export default function HomeScreen() {
   const decrementCount = useLogStore((s) => s.decrementCount);
   const startRoutineSession = useRoutineSessionStore((s) => s.startSession);
 
-  const showCalendar = useCalendarStore((s) => s.connected && s.showOnHome);
-  const calendarEvents = useCalendarStore((s) => s.events);
+  const showCalendar = useCalendarStore((s) => s.showOnHome);
 
   const [actionHabitId, setActionHabitId] = useState<string | null>(null);
   const actionHabit = habits.find((h) => h.id === actionHabitId) ?? null;
@@ -102,6 +102,7 @@ export default function HomeScreen() {
   };
 
   const now = useNow();
+  const calendarEvent = useCurrentCalendarEvent(now);
   const today = formatDateString(now);
   // null follows today, so the view rolls over at midnight.
   const [pickedDate, setPickedDate] = useState<string | null>(null);
@@ -264,8 +265,8 @@ export default function HomeScreen() {
             logs={logs}
             onSelect={selectDate}
           />
-          {isToday && showCalendar ? (
-            <CalendarNowCard events={calendarEvents} now={now} />
+          {isToday && showCalendar && calendarEvent ? (
+            <CalendarNowCard event={calendarEvent} now={now} />
           ) : null}
           <CompletionSummary
             completed={summary.completed}

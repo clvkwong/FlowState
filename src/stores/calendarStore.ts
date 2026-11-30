@@ -1,36 +1,154 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 import * as calendarService from "@/services/calendarService";
+import { storage } from "@/storage/mmkv";
+import { getCalendarPersistKey } from "@/storage/persistKeys";
 import type { CalendarEvent } from "@/types/calendar";
+import { hasEnded } from "@/utils/calendar";
 
 /**
- * MOCK Google Calendar connection. Not persisted and not synced to Firestore:
- * it exists to prototype the integration. Managed from the Settings screen;
- * Home only reads it to show the "Now" card.
+ * Google Calendar connection + the event happening right now.
+ *
+ * Only `showOnHome` is persisted. The Google session itself lives in the
+ * native Google Sign-In SDK and is restored silently on launch (`restore`).
  */
+export type CalendarStatus =
+  | "unknown" // not checked yet this launch
+  | "disconnected"
+  | "connecting"
+  | "connected";
+
+/** Re-ask Google at most this often while nothing has changed. */
+const REFRESH_MS = 5 * 60_000;
+
 interface CalendarState {
-  connected: boolean;
-  /** Settings toggle: show the current event on the Home screen. */
+  /** False when this build has no Google client IDs. */
+  configured: boolean;
+  status: CalendarStatus;
+  email: string | null;
   showOnHome: boolean;
-  events: CalendarEvent[];
+  currentEvent: CalendarEvent | null;
+  fetchedAt: number | null;
+  error: string | null;
+  restore: () => Promise<void>;
   connect: () => Promise<void>;
-  disconnect: () => void;
+  disconnect: () => Promise<void>;
+  /** Fetches the current event if the cached answer may be stale. */
+  refreshIfStale: (now?: Date) => Promise<void>;
   setShowOnHome: (show: boolean) => void;
-  refresh: () => Promise<void>;
+  reset: () => void;
 }
 
-export const useCalendarStore = create<CalendarState>((set, get) => ({
-  connected: true,
-  showOnHome: true,
-  events: calendarService.buildMockDay(new Date()),
-  connect: async () => {
-    const events = await calendarService.fetchTodayEvents();
-    set({ connected: true, events });
-  },
-  disconnect: () => set({ connected: false, events: [] }),
-  setShowOnHome: (showOnHome) => set({ showOnHome }),
-  refresh: async () => {
-    if (!get().connected) return;
-    set({ events: await calendarService.fetchTodayEvents() });
-  },
-}));
+const calendarStorage = {
+  getItem: () => storage.getString(getCalendarPersistKey()) ?? null,
+  setItem: (_name: string, value: string) =>
+    storage.set(getCalendarPersistKey(), value),
+  removeItem: () => storage.remove(getCalendarPersistKey()),
+};
+
+let inFlight: Promise<void> | null = null;
+
+export const useCalendarStore = create<CalendarState>()(
+  persist(
+    (set, get) => ({
+      configured: calendarService.isCalendarConfigured(),
+      status: "unknown",
+      email: null,
+      showOnHome: true,
+      currentEvent: null,
+      fetchedAt: null,
+      error: null,
+
+      restore: async () => {
+        if (get().status !== "unknown") return;
+        if (!get().configured) {
+          set({ status: "disconnected" });
+          return;
+        }
+        try {
+          const email = await calendarService.restore();
+          set({ status: email ? "connected" : "disconnected", email });
+        } catch (e) {
+          console.error(e);
+          set({ status: "disconnected", email: null });
+        }
+      },
+
+      connect: async () => {
+        set({ status: "connecting", error: null });
+        try {
+          const email = await calendarService.connect();
+          if (!email) {
+            set({ status: "disconnected" });
+            return;
+          }
+          set({ status: "connected", email, fetchedAt: null });
+          await get().refreshIfStale();
+        } catch (e) {
+          console.error(e);
+          set({
+            status: "disconnected",
+            error: "Couldn't connect to Google. Try again.",
+          });
+        }
+      },
+
+      disconnect: async () => {
+        set({
+          status: "disconnected",
+          email: null,
+          currentEvent: null,
+          fetchedAt: null,
+          error: null,
+        });
+        if (!get().configured) return;
+        await calendarService.disconnect().catch(console.error);
+      },
+
+      refreshIfStale: async (now = new Date()) => {
+        const { status, fetchedAt, currentEvent } = get();
+        if (status !== "connected") return;
+        const fresh =
+          fetchedAt !== null &&
+          now.getTime() - fetchedAt < REFRESH_MS &&
+          !(currentEvent && hasEnded(currentEvent, now));
+        if (fresh || inFlight) return;
+        inFlight = (async () => {
+          try {
+            const event = await calendarService.fetchCurrentEvent(now);
+            set({ currentEvent: event, fetchedAt: Date.now(), error: null });
+          } catch (e) {
+            console.error(e);
+            // Keep showing nothing rather than a stale event; retry later.
+            set({ currentEvent: null, fetchedAt: Date.now() });
+          } finally {
+            inFlight = null;
+          }
+        })();
+        await inFlight;
+      },
+
+      setShowOnHome: (showOnHome) => set({ showOnHome }),
+
+      reset: () =>
+        set({
+          status: "unknown",
+          email: null,
+          showOnHome: true,
+          currentEvent: null,
+          fetchedAt: null,
+          error: null,
+        }),
+    }),
+    {
+      name: "flowstate-calendar",
+      storage: createJSONStorage(() => calendarStorage),
+      partialize: (state) => ({ showOnHome: state.showOnHome }),
+    },
+  ),
+);
+
+export function clearCalendarStorePersist(): void {
+  storage.remove(getCalendarPersistKey());
+}
