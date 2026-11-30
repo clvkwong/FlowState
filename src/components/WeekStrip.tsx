@@ -104,14 +104,14 @@ const styles = StyleSheet.create({
   },
   day: {
     flex: 1,
-    height: 70,
-    borderRadius: 18,
+    height: 58,
+    borderRadius: 16,
     borderWidth: 2,
     borderColor: colors.surface,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 2,
   },
   today: {
     borderColor: withOpacity(colors.primary, 0.9),
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.92 }],
   },
   weekday: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1,
     color: colors.textSecondary,
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   num: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: "900",
     color: colors.textPrimary,
   },

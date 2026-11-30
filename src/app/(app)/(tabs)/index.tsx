@@ -407,9 +407,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
   },
+  // Tight vertical rhythm so the first habits stay above the fold.
   headerBlock: {
-    gap: spacing.md,
-    paddingTop: spacing.md,
+    gap: 12,
+    paddingTop: spacing.sm,
   },
   header: {
     flexDirection: "row",
@@ -430,7 +431,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   title: {
-    fontSize: 32,
+    fontSize: 30,
     fontWeight: "800",
     color: colors.textPrimary,
   },
@@ -439,8 +440,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   iconButton: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderRadius: borderRadius.pill,
     alignItems: "center",
     justifyContent: "center",
@@ -467,13 +468,13 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: 20,
     paddingBottom: 120, // clear the floating tab bar
-    gap: 14,
+    gap: 12,
   },
   earlier: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 12,
+    paddingVertical: 9,
     paddingHorizontal: spacing.md,
     borderRadius: 18,
     borderWidth: 2,
