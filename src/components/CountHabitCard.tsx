@@ -177,9 +177,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: borderRadius.xl,
     borderWidth: 2,
-    padding: spacing.md,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
     paddingLeft: 18,
-    gap: 14,
+    gap: 12,
   },
   topRow: {
     flexDirection: "row",

@@ -72,8 +72,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pill: {
-    height: 40,
-    paddingHorizontal: 16,
+    height: 36,
+    paddingHorizontal: 14,
     borderRadius: borderRadius.pill,
     borderWidth: 2,
     borderColor: colors.surfaceRaised,
