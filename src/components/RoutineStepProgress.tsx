@@ -5,13 +5,15 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { borderRadius, colors } from "@/constants/theme";
+import { borderRadius, colors, withOpacity } from "@/constants/theme";
 
 interface RoutineStepProgressProps {
   total: number;
   currentIndex: number;
   /** How much of the current step's planned time has been used, 0–1. */
   currentRatio: number;
+  /** Steps that were skipped: shown as a faded segment instead of full. */
+  skippedIndexes?: number[];
 }
 
 /** One segment per step: done steps full, the current one filling up. */
@@ -19,6 +21,7 @@ export function RoutineStepProgress({
   total,
   currentIndex,
   currentRatio,
+  skippedIndexes = [],
 }: RoutineStepProgressProps) {
   return (
     <View
@@ -29,7 +32,13 @@ export function RoutineStepProgress({
     >
       {Array.from({ length: total }, (_, i) => (
         <View key={i} style={styles.segment}>
-          {i < currentIndex ? <View style={styles.fillDone} /> : null}
+          {i < currentIndex ? (
+            <View
+              style={
+                skippedIndexes.includes(i) ? styles.fillSkipped : styles.fillDone
+              }
+            />
+          ) : null}
           {i === currentIndex ? <CurrentFill ratio={currentRatio} /> : null}
         </View>
       ))}
@@ -67,6 +76,11 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: borderRadius.pill,
     backgroundColor: colors.routine,
+  },
+  fillSkipped: {
+    flex: 1,
+    borderRadius: borderRadius.pill,
+    backgroundColor: withOpacity(colors.routine, 0.3),
   },
   fillDone: {
     flex: 1,

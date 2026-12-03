@@ -159,9 +159,17 @@ function RoutineHistoryCard({
   const [expanded, setExpanded] = useState(false);
   const completedTasks = log.completedTasks ?? [];
   const stepCount = completedTasks.length;
+  // Steps of a finished routine that aren't in the log were skipped.
+  const skippedSteps = log.completed
+    ? (habit.tasks ?? []).filter(
+        (t) => !completedTasks.some((d) => d.taskId === t.id),
+      )
+    : [];
+  const hasSteps = stepCount + skippedSteps.length > 0;
   const subtitle = [
     dateSubtitle,
     `${stepCount} ${stepCount === 1 ? "step" : "steps"}`,
+    skippedSteps.length > 0 ? `${skippedSteps.length} skipped` : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -183,7 +191,7 @@ function RoutineHistoryCard({
       ]}
     >
       <Pressable
-        onPress={stepCount > 0 ? toggle : onEdit}
+        onPress={hasSteps ? toggle : onEdit}
         onLongPress={onEdit}
         style={styles.row}
         accessibilityRole="button"
@@ -198,7 +206,7 @@ function RoutineHistoryCard({
         <Text style={styles.value}>
           {formatDuration(getRoutineTotalActualDuration(log))}
         </Text>
-        {stepCount > 0 ? (
+        {hasSteps ? (
           <Ionicons
             name={expanded ? "chevron-up" : "chevron-down"}
             size={18}
@@ -230,6 +238,17 @@ function RoutineHistoryCard({
               </View>
             );
           })}
+          {skippedSteps.map((task) => (
+            <View key={task.id} style={styles.stepRow}>
+              <Text
+                style={[styles.stepLabel, styles.stepSkippedLabel]}
+                numberOfLines={1}
+              >
+                {task.label}
+              </Text>
+              <Text style={styles.stepSkipped}>Skipped</Text>
+            </View>
+          ))}
           {onEdit ? (
             <Pressable
               onPress={onEdit}
@@ -273,6 +292,14 @@ function CheckBadge({
 }
 
 const styles = StyleSheet.create({
+  stepSkippedLabel: {
+    color: colors.textSecondary,
+  },
+  stepSkipped: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.textSecondary,
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.lg,
