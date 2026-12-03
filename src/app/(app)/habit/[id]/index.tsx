@@ -40,6 +40,8 @@ import {
 } from "@/components/LogEditorSheet";
 import { useDeleteHabit } from "@/hooks/useDeleteHabit";
 import { ProgressRing } from "@/components/ProgressRing";
+import { RoutineStepStatsCard } from "@/components/RoutineStepStatsCard";
+import { getRoutineStepStats } from "@/utils/routineStats";
 
 const HISTORY_NOUN: Record<Habit["type"], [string, string]> = {
   check: ["check-in", "check-ins"],
@@ -119,6 +121,7 @@ export default function HabitDetailScreen() {
       <HabitDetails
         habit={habit}
         todayLog={getLogForHabit(logs, habit.id, today)}
+        logs={logs}
         accent={accent}
         onAccent={onAccent}
       />
@@ -236,6 +239,7 @@ function HistoryGap() {
 interface HabitDetailsProps {
   habit: Habit;
   todayLog?: HabitLog;
+  logs: HabitLog[];
   accent: string;
   onAccent: string;
 }
@@ -243,6 +247,7 @@ interface HabitDetailsProps {
 function HabitDetails({
   habit,
   todayLog,
+  logs,
   accent,
   onAccent,
 }: HabitDetailsProps) {
@@ -346,10 +351,40 @@ function HabitDetails({
             onPress={() => router.push(`/(app)/habit/${habit.id}/steps`)}
             style={styles.manageSteps}
           />
+
+          {tasks.length > 0 ? (
+            <RoutineStepAverages habit={habit} logs={logs} />
+          ) : null}
         </View>
       );
     }
   }
+}
+
+function RoutineStepAverages({
+  habit,
+  logs,
+}: {
+  habit: Habit;
+  logs: HabitLog[];
+}) {
+  const stats = useMemo(() => getRoutineStepStats(habit, logs), [habit, logs]);
+  return (
+    <View>
+      <View style={styles.sectionHeader}>
+        <View style={styles.sectionTitles}>
+          <Text style={styles.sectionTitle}>Step averages</Text>
+          {stats.sessionCount > 0 ? (
+            <Text style={styles.sectionMeta}>
+              {stats.sessionCount}{" "}
+              {stats.sessionCount === 1 ? "session" : "sessions"}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <RoutineStepStatsCard stats={stats} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
