@@ -192,6 +192,7 @@ Bold, high-energy, gamified. Inspired by Streaks and Duolingo — reward complet
 - Progress bar for count habits (fill animates, value shown at its end).
 - Account button in the home header opens a sheet with the signed-in email and Sign out.
 - Bottom tabs: floating pill on a raised surface (`surfaceRaised`, light outline, deep shadow) with a fade behind it (`FloatingTabBar`); each tab is icon + label, the active one is a solid primary pill.
+- Routine step averages on the habit View screen (`RoutineStepStatsCard`, `utils/routineStats.ts`): average run time, then per step the mean `actualDurationSeconds` over runs where it was done vs. its planned time (bar, over/under), times done and times skipped. Skipped steps never count toward an average; removed steps are ignored.
 - Step-through timer view for routine habits — fullscreen, one task at a time. Each step can be completed or skipped (Skip pill next to the CTA). Skipped steps show as faded progress segments, are left out of the log's `completedTasks` (history lists them as "Skipped"), and if every step is skipped nothing is logged.
 - Streak/completion counter on the home screen — make it prominent.
 - Focus tab (`(tabs)/focus`): stats card (focus streak + best, last-7-days total + session count, 7-day bar chart with today in focus amber), primary "Start a focus session" CTA, and Recent sessions grouped by day, paged 10 at a time with a "Show N more · M older" button (task, planned time, actual time, Done / Finished early — both get the filled reward style — "Run again" which prefills the new-session form). Tapping a session opens its detail screen; long-press opens a View / Edit / Delete sheet (`FocusSessionActionSheet`) and swipe left reveals the same three (`SwipeActionsRow`, shared with habit cards).
@@ -212,7 +213,7 @@ Bold, high-energy, gamified. Inspired by Streaks and Duolingo — reward complet
 
 - Social features
 - Push notifications
-- Habit streaks or analytics (exception: Focus mode's focus streak and 7-day stats are in scope)
+- Habit streaks or analytics (exceptions: Focus mode's focus streak and 7-day stats, and per-step routine averages, are in scope)
 - Focus mode: background/lock-screen timer notifications, pomodoro break cycles, changing a past session's planned time or date
 - Offline/conflict resolution
 - Any auth method other than email + password
