@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingTop: 6,
+    paddingTop: 2,
     paddingHorizontal: 2,
   },
   icon: {
