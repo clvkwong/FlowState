@@ -26,43 +26,49 @@ export interface RoutineStatsSummary {
  * current steps are reported; history for removed steps is ignored.
  * Skipped steps never count toward an average (they aren't in
  * `completedTasks`), so a quick skip can't drag a step's time down.
+ *
+ * One pass over the logs: O(logs + logged steps).
  */
 export function getRoutineStepStats(
   habit: Habit,
   logs: HabitLog[],
 ): RoutineStatsSummary {
-  const habitLogs = logs.filter((l) => l.habitId === habit.id);
-  const finished = habitLogs.filter((l) => l.completed);
+  const tasks = habit.tasks ?? [];
+  const totals = new Map(
+    tasks.map((t) => [t.id, { seconds: 0, timesDone: 0, doneOnFinished: 0 }]),
+  );
+  let sessionCount = 0;
 
-  const steps = (habit.tasks ?? []).map((task): RoutineStepStats => {
-    let total = 0;
-    let timesDone = 0;
-    for (const log of habitLogs) {
-      const done = log.completedTasks?.find((t) => t.taskId === task.id);
-      if (!done) continue;
-      total += done.actualDurationSeconds;
-      timesDone += 1;
+  for (const log of logs) {
+    if (log.habitId !== habit.id) continue;
+    if (log.completed) sessionCount += 1;
+    for (const done of log.completedTasks ?? []) {
+      const acc = totals.get(done.taskId);
+      if (!acc) continue; // step since removed from the routine
+      acc.seconds += done.actualDurationSeconds;
+      acc.timesDone += 1;
+      if (log.completed) acc.doneOnFinished += 1;
     }
-    const timesSkipped = finished.filter(
-      (l) => !l.completedTasks?.some((t) => t.taskId === task.id),
-    ).length;
+  }
+
+  let averageTotalSeconds: number | null = null;
+  const steps = tasks.map((task): RoutineStepStats => {
+    const acc = totals.get(task.id)!;
+    const averageSeconds =
+      acc.timesDone > 0 ? Math.round(acc.seconds / acc.timesDone) : null;
+    if (averageSeconds !== null) {
+      averageTotalSeconds = (averageTotalSeconds ?? 0) + averageSeconds;
+    }
     return {
       taskId: task.id,
       label: task.label,
       plannedSeconds: task.durationSeconds,
-      averageSeconds: timesDone > 0 ? Math.round(total / timesDone) : null,
-      timesDone,
-      timesSkipped,
+      averageSeconds,
+      timesDone: acc.timesDone,
+      // Finished runs that don't include this step.
+      timesSkipped: Math.max(0, sessionCount - acc.doneOnFinished),
     };
   });
 
-  const averaged = steps.filter((s) => s.averageSeconds !== null);
-  return {
-    steps,
-    sessionCount: finished.length,
-    averageTotalSeconds:
-      averaged.length > 0
-        ? averaged.reduce((sum, s) => sum + (s.averageSeconds ?? 0), 0)
-        : null,
-  };
+  return { steps, sessionCount, averageTotalSeconds };
 }
