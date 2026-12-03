@@ -14,6 +14,7 @@ import {
 } from "@/constants/theme";
 
 import { useAuthStore } from "@/stores/authStore";
+import { useCalendarStore } from "@/stores/calendarStore";
 import { useHabitStore } from "@/stores/habitStore";
 import { useLogStore } from "@/stores/logStore";
 import { useRoutineSessionStore } from "@/stores/routineSessionStore";
@@ -32,6 +33,7 @@ import {
 } from "@/utils/schedule";
 
 import { AccountSheet } from "@/components/AccountSheet";
+import { CalendarNowCard } from "@/components/CalendarNowCard";
 import { CompletionSummary } from "@/components/CompletionSummary";
 import { HabitActionSheet } from "@/components/HabitActionSheet";
 import { HabitCard } from "@/components/HabitCard";
@@ -83,6 +85,9 @@ export default function HomeScreen() {
   const incrementCount = useLogStore((s) => s.incrementCount);
   const decrementCount = useLogStore((s) => s.decrementCount);
   const startRoutineSession = useRoutineSessionStore((s) => s.startSession);
+
+  const showCalendar = useCalendarStore((s) => s.connected);
+  const calendarEvents = useCalendarStore((s) => s.events);
 
   const [accountOpen, setAccountOpen] = useState(false);
   const [actionHabitId, setActionHabitId] = useState<string | null>(null);
@@ -268,6 +273,9 @@ export default function HomeScreen() {
             logs={logs}
             onSelect={selectDate}
           />
+          {isToday && showCalendar ? (
+            <CalendarNowCard events={calendarEvents} now={now} />
+          ) : null}
           <CompletionSummary
             completed={summary.completed}
             total={summary.total}
@@ -407,7 +415,8 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
   },
-  // Tight vertical rhythm so the first habits stay above the fold.
+  // Tight vertical rhythm: header + calendar + summary must leave room for
+  // the first habits above the fold.
   headerBlock: {
     gap: 12,
     paddingTop: spacing.sm,
