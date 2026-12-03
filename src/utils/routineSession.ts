@@ -1,4 +1,5 @@
 import type { RoutineTask } from "@/types/habit";
+import type { CompletedRoutineTask } from "@/types/log";
 import type {
   RoutineSession,
   RoutineSessionCompletedTask,
@@ -62,11 +63,35 @@ function getCompletedStepDuration(session: RoutineSession): number {
 export function getCompletedTask(
   session: RoutineSession,
   taskId: string,
+  options: { skipped?: boolean } = {},
 ): RoutineSessionCompletedTask {
   return {
     taskId,
     actualDurationSeconds: getCompletedStepDuration(session),
+    ...(options.skipped ? { skipped: true } : {}),
   };
+}
+
+/** Indexes (in routine order) of the steps skipped so far this session. */
+export function getSkippedTaskIndexes(session: RoutineSession | null): number[] {
+  if (!session) return [];
+  return session.completedTasks.flatMap((t, i) => (t.skipped ? [i] : []));
+}
+
+/**
+ * Steps to save on the habit log: only the ones actually done. Skipped steps
+ * are left out, so `completedTasks` keeps meaning "steps completed" (history,
+ * the log editor and step stats all read it that way).
+ */
+export function getLoggableCompletedTasks(
+  session: RoutineSession,
+): CompletedRoutineTask[] {
+  return session.completedTasks
+    .filter((t) => !t.skipped)
+    .map(({ taskId, actualDurationSeconds }) => ({
+      taskId,
+      actualDurationSeconds,
+    }));
 }
 
 export function appendTaskToActiveSession(

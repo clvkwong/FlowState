@@ -28,7 +28,9 @@ import { getLogForHabit } from "@/utils/habitLogic";
 import {
   appendTaskToActiveSession,
   getCompletedTask,
+  getLoggableCompletedTasks,
   getRoutineSessionProgress,
+  getSkippedTaskIndexes,
 } from "@/utils/routineSession";
 
 import { Button } from "@/components/Button";
@@ -98,39 +100,57 @@ export default function RoutineTimerScreen() {
     return () => backHandler.remove();
   });
 
-  const handleCompleteStep = useCallback(async () => {
-    if (!user || !activeSession || !currentTask) return;
-    setSubmitting(true);
-    const isFinalStep = currTaskIndex === tasks.length - 1;
-    const completedTask = getCompletedTask(activeSession, currentTask.id);
+  const advanceStep = useCallback(
+    async (skipped: boolean) => {
+      if (!user || !activeSession || !currentTask) return;
+      setSubmitting(true);
+      const isFinalStep = currTaskIndex === tasks.length - 1;
+      const completedTask = getCompletedTask(activeSession, currentTask.id, {
+        skipped,
+      });
+      const nextSession = appendTaskToActiveSession(
+        activeSession,
+        completedTask,
+      );
 
-    try {
-      if (isFinalStep) {
-        await completeRoutine(user.uid, activeSession);
-        onRouterBack();
-      } else {
-        appendCompletedTask(completedTask);
-        setRoutineSessionProgress(
-          getRoutineSessionProgress(
-            appendTaskToActiveSession(activeSession, completedTask),
-            tasks,
-          ),
-        );
+      try {
+        if (isFinalStep) {
+          // Every step skipped: nothing was done, so nothing is logged.
+          if (getLoggableCompletedTasks(nextSession).length > 0) {
+            await completeRoutine(user.uid, nextSession);
+          }
+          onRouterBack();
+        } else {
+          appendCompletedTask(completedTask);
+          setRoutineSessionProgress(
+            getRoutineSessionProgress(nextSession, tasks),
+          );
+        }
+      } finally {
+        setSubmitting(false);
       }
-    } finally {
-      setSubmitting(false);
-    }
-  }, [
-    user,
-    activeSession,
-    currentTask,
-    currTaskIndex,
-    tasks,
-    completeRoutine,
-    onRouterBack,
-    appendCompletedTask,
-    setRoutineSessionProgress,
-  ]);
+    },
+    [
+      user,
+      activeSession,
+      currentTask,
+      currTaskIndex,
+      tasks,
+      completeRoutine,
+      onRouterBack,
+      appendCompletedTask,
+      setRoutineSessionProgress,
+    ],
+  );
+  const handleCompleteStep = useCallback(
+    () => advanceStep(false),
+    [advanceStep],
+  );
+  const handleSkipStep = useCallback(() => advanceStep(true), [advanceStep]);
+  const skippedIndexes = useMemo(
+    () => getSkippedTaskIndexes(activeSession),
+    [activeSession],
+  );
 
   if (!habit || habit.type !== "routine" || tasks.length === 0) {
     return (
@@ -183,6 +203,7 @@ export default function RoutineTimerScreen() {
         total={tasks.length}
         currentIndex={currTaskIndex}
         currentRatio={elapsedRatio}
+        skippedIndexes={skippedIndexes}
       />
 
       <ScrollView
@@ -218,27 +239,43 @@ export default function RoutineTimerScreen() {
         </View>
       </ScrollView>
 
-      <Pressable
-        onPress={handleCompleteStep}
-        disabled={submitting}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.complete,
-          pressed && styles.completePressed,
-          submitting && styles.completeDisabled,
-        ]}
-      >
-        {submitting ? (
-          <ActivityIndicator color={colors.textPrimary} />
-        ) : (
-          <>
-            <Ionicons name="checkmark" size={24} color={colors.textPrimary} />
-            <Text style={styles.completeText}>
-              {isFinalStep ? "Finish routine" : "Complete step"}
-            </Text>
-          </>
-        )}
-      </Pressable>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={handleSkipStep}
+          disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel={isFinalStep ? "Skip last step" : "Skip step"}
+          style={({ pressed }) => [
+            styles.skip,
+            pressed && styles.completePressed,
+            submitting && styles.completeDisabled,
+          ]}
+        >
+          <Ionicons name="play-skip-forward" size={20} color={ROUTINE_TINT} />
+          <Text style={styles.skipText}>Skip</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleCompleteStep}
+          disabled={submitting}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.complete,
+            pressed && styles.completePressed,
+            submitting && styles.completeDisabled,
+          ]}
+        >
+          {submitting ? (
+            <ActivityIndicator color={colors.textPrimary} />
+          ) : (
+            <>
+              <Ionicons name="checkmark" size={24} color={colors.textPrimary} />
+              <Text style={styles.completeText}>
+                {isFinalStep ? "Finish routine" : "Complete step"}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      </View>
     </SafeAreaView>
   );
 }
@@ -343,7 +380,29 @@ const styles = StyleSheet.create({
     color: ROUTINE_TINT,
     fontVariant: ["tabular-nums"],
   },
+  actions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  skip: {
+    height: 62,
+    paddingHorizontal: 20,
+    borderRadius: borderRadius.pill,
+    borderWidth: 2,
+    borderColor: withOpacity(colors.routine, 0.6),
+    backgroundColor: colors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  skipText: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: ROUTINE_TINT,
+  },
   complete: {
+    flex: 1,
     height: 62,
     borderRadius: borderRadius.pill,
     backgroundColor: colors.primary,

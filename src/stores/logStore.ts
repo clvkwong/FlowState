@@ -8,6 +8,7 @@ import { getLogPersistKey } from "@/storage/persistKeys";
 import { storage } from "@/storage/mmkv";
 import * as logService from "@/services/logService";
 import { todayString } from "@/utils/date";
+import { getLoggableCompletedTasks } from "@/utils/routineSession";
 import {
   assertLoggableDate,
   buildLogValues,
@@ -166,7 +167,7 @@ export const useLogStore = create<LogState>()(
           habitId: session.habitId,
           date,
           completed: true,
-          completedTasks: session.completedTasks,
+          completedTasks: getLoggableCompletedTasks(session),
           startedAt: session.startedAt,
         });
         get().upsertLogLocal(log);
