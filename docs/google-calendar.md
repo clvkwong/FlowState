@@ -67,7 +67,7 @@ sequenceDiagram
    users while the app is in testing.
 3. Create OAuth client IDs:
    - **Web** client: its ID goes in `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
-   - **iOS** client (bundle ID `com.emergence.flowstate`): its ID goes in
+   - **iOS** client (bundle ID `app.emergence.flowstate`): its ID goes in
      `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, and its reversed ID
      (`com.googleusercontent.apps.…`) in `GOOGLE_IOS_URL_SCHEME`.
    - **Android** client (package `com.emergence.flowstate` + the signing

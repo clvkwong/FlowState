@@ -9,7 +9,8 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergence.flowstate"
+      "bundleIdentifier": "app.emergence.flowstate",
+      "appleTeamId": "86LAUG44S2"
     },
     "android": {
       "adaptiveIcon": {

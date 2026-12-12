@@ -40,7 +40,7 @@ export default function RootLayout() {
     if (!user && !inAuth) {
       router.replace('/(auth)/sign-in');
     } else if (user && inAuth) {
-      router.replace('/(app)');
+      router.replace('/');
     }
   }, [user, isLoading, storesHydrated, segments, router]);
 
