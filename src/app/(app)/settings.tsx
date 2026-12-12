@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -18,8 +18,9 @@ import { useAuthStore } from "@/stores/authStore";
 import { useCalendarStore } from "@/stores/calendarStore";
 import { useNow } from "@/hooks/useNow";
 import { useCurrentCalendarEvent } from "@/hooks/useCurrentCalendarEvent";
+import { isCalendarSelected } from "@/utils/calendar";
 
-/** App settings: account (email, sign out) and the (mock) Google Calendar integration. */
+/** App settings: account (email, sign out) and the Google Calendar integration. */
 export default function SettingsScreen() {
   const router = useRouter();
   const now = useNow();
@@ -33,6 +34,12 @@ export default function SettingsScreen() {
   const connect = useCalendarStore((s) => s.connect);
   const disconnect = useCalendarStore((s) => s.disconnect);
   const setShowOnHome = useCalendarStore((s) => s.setShowOnHome);
+  const canListCalendars = useCalendarStore((s) => s.canListCalendars);
+  const calendars = useCalendarStore((s) => s.calendars);
+  const selectedCalendarIds = useCalendarStore((s) => s.selectedCalendarIds);
+  const loadCalendars = useCalendarStore((s) => s.loadCalendars);
+  const grantCalendarList = useCalendarStore((s) => s.grantCalendarList);
+  const setCalendarSelected = useCalendarStore((s) => s.setCalendarSelected);
 
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
@@ -41,6 +48,11 @@ export default function SettingsScreen() {
   const configured = useCalendarStore((s) => s.configured);
   const connected = calendarStatus === "connected";
   const connecting = calendarStatus === "connecting";
+
+  // Pick up calendars added or renamed in Google since last time.
+  useEffect(() => {
+    if (connected && canListCalendars) loadCalendars().catch(console.error);
+  }, [connected, canListCalendars, loadCalendars]);
 
   const status = !configured
     ? "Not set up in this build"
@@ -143,6 +155,61 @@ export default function SettingsScreen() {
                   ios_backgroundColor={colors.surfaceRaised}
                   accessibilityLabel="Show current event on Home"
                 />
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.calendars}>
+                <Text style={styles.toggleTitle}>Calendars</Text>
+                {!canListCalendars ? (
+                  <>
+                    <Text style={styles.toggleBody}>
+                      Only your main calendar is read. Allow access to your
+                      calendar list to include your other calendars.
+                    </Text>
+                    <Pressable
+                      onPress={() => grantCalendarList().catch(console.error)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.secondary,
+                        pressed && styles.pressedSoft,
+                      ]}
+                    >
+                      <Ionicons name="albums-outline" size={18} color={colors.count} />
+                      <Text style={styles.secondaryText}>Choose calendars</Text>
+                    </Pressable>
+                  </>
+                ) : !calendars ? (
+                  <Text style={styles.toggleBody}>Loading your calendars…</Text>
+                ) : (
+                  <>
+                    <Text style={styles.toggleBody}>
+                      The Now card shows events from the calendars turned on here.
+                    </Text>
+                    {calendars.map((calendar) => (
+                      <View key={calendar.id} style={styles.calendarRow}>
+                        <View
+                          style={[
+                            styles.calendarDot,
+                            { backgroundColor: calendar.color ?? colors.count },
+                          ]}
+                        />
+                        <Text style={styles.calendarName} numberOfLines={1}>
+                          {calendar.name}
+                        </Text>
+                        <Switch
+                          value={isCalendarSelected(calendar, selectedCalendarIds)}
+                          onValueChange={(on) => setCalendarSelected(calendar.id, on)}
+                          trackColor={{
+                            false: colors.surfaceRaised,
+                            true: colors.primary,
+                          }}
+                          thumbColor={colors.textPrimary}
+                          ios_backgroundColor={colors.surfaceRaised}
+                          accessibilityLabel={`Include ${calendar.name}`}
+                        />
+                      </View>
+                    ))}
+                  </>
+                )}
               </View>
               <View style={styles.divider} />
               <Pressable
@@ -368,6 +435,41 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: colors.textSecondary,
+  },
+  calendars: {
+    gap: 10,
+  },
+  calendarRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  calendarDot: {
+    width: 12,
+    height: 12,
+    borderRadius: borderRadius.pill,
+  },
+  calendarName: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.textPrimary,
+  },
+  secondary: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 44,
+    borderRadius: borderRadius.pill,
+    borderWidth: 2,
+    borderColor: withOpacity(colors.count, 0.55),
+    backgroundColor: withOpacity(colors.count, 0.12),
+  },
+  secondaryText: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.count,
   },
   disconnect: {
     flexDirection: "row",

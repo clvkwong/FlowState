@@ -4,8 +4,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import * as calendarService from "@/services/calendarService";
 import { storage } from "@/storage/mmkv";
 import { getCalendarPersistKey } from "@/storage/persistKeys";
-import type { CalendarEvent } from "@/types/calendar";
-import { hasEnded } from "@/utils/calendar";
+import type { CalendarEvent, GoogleCalendarInfo } from "@/types/calendar";
+import { calendarsToQuery, hasEnded } from "@/utils/calendar";
 
 /** Short, user-visible reason so release builds (no console) show what failed. */
 function describeError(e: unknown): string {
@@ -20,8 +20,9 @@ function describeError(e: unknown): string {
 /**
  * Google Calendar connection + the event happening right now.
  *
- * Only `showOnHome` is persisted. The Google session itself lives in the
- * native Google Sign-In SDK and is restored silently on launch (`restore`).
+ * Persisted: `showOnHome`, the calendar list and which calendars are chosen.
+ * The Google session itself lives in the native Google Sign-In SDK and is
+ * restored silently on launch (`restore`).
  */
 export type CalendarStatus =
   | "unknown" // not checked yet this launch
@@ -37,6 +38,12 @@ interface CalendarState {
   configured: boolean;
   status: CalendarStatus;
   email: string | null;
+  /** False for connections made before sub-calendar support: primary calendar only. */
+  canListCalendars: boolean;
+  /** The user's calendars, or null until loaded (then only primary is read). */
+  calendars: GoogleCalendarInfo[] | null;
+  /** Chosen calendar ids, or null = the calendars turned on in Google Calendar. */
+  selectedCalendarIds: string[] | null;
   showOnHome: boolean;
   currentEvent: CalendarEvent | null;
   fetchedAt: number | null;
@@ -44,6 +51,11 @@ interface CalendarState {
   restore: () => Promise<void>;
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
+  /** Asks Google for calendar-list access on an older connection. */
+  grantCalendarList: () => Promise<void>;
+  /** Re-reads the calendar list from Google (Settings, after connecting). */
+  loadCalendars: () => Promise<void>;
+  setCalendarSelected: (calendarId: string, selected: boolean) => void;
   /** Fetches the current event if the cached answer may be stale. */
   refreshIfStale: (now?: Date) => Promise<void>;
   setShowOnHome: (show: boolean) => void;
@@ -65,6 +77,9 @@ export const useCalendarStore = create<CalendarState>()(
       configured: calendarService.isCalendarConfigured(),
       status: "unknown",
       email: null,
+      canListCalendars: false,
+      calendars: null,
+      selectedCalendarIds: null,
       showOnHome: true,
       currentEvent: null,
       fetchedAt: null,
@@ -77,8 +92,12 @@ export const useCalendarStore = create<CalendarState>()(
           return;
         }
         try {
-          const email = await calendarService.restore();
-          set({ status: email ? "connected" : "disconnected", email });
+          const session = await calendarService.restore();
+          set({
+            status: session ? "connected" : "disconnected",
+            email: session?.email ?? null,
+            canListCalendars: session?.canListCalendars ?? false,
+          });
         } catch (e) {
           console.error(e);
           set({
@@ -92,12 +111,18 @@ export const useCalendarStore = create<CalendarState>()(
       connect: async () => {
         set({ status: "connecting", error: null });
         try {
-          const email = await calendarService.connect();
-          if (!email) {
+          const session = await calendarService.connect();
+          if (!session) {
             set({ status: "disconnected" });
             return;
           }
-          set({ status: "connected", email, fetchedAt: null });
+          set({
+            status: "connected",
+            email: session.email,
+            canListCalendars: session.canListCalendars,
+            fetchedAt: null,
+          });
+          await get().loadCalendars();
           await get().refreshIfStale();
         } catch (e) {
           console.error(e);
@@ -112,12 +137,65 @@ export const useCalendarStore = create<CalendarState>()(
         set({
           status: "disconnected",
           email: null,
+          canListCalendars: false,
+          calendars: null,
+          selectedCalendarIds: null,
           currentEvent: null,
           fetchedAt: null,
           error: null,
         });
         if (!get().configured) return;
         await calendarService.disconnect().catch(console.error);
+      },
+
+      grantCalendarList: async () => {
+        try {
+          const granted = await calendarService.grantCalendarList();
+          if (!granted) return;
+          set({ canListCalendars: true, fetchedAt: null, error: null });
+          await get().loadCalendars();
+          await get().refreshIfStale();
+        } catch (e) {
+          console.error(e);
+          set({ error: `Couldn't get access to your calendars (${describeError(e)}).` });
+        }
+      },
+
+      loadCalendars: async () => {
+        const { status, canListCalendars } = get();
+        if (status !== "connected" || !canListCalendars) return;
+        try {
+          const calendars = await calendarService.listCalendars();
+          // Drop choices for calendars that no longer exist.
+          const ids = new Set(calendars.map((c) => c.id));
+          const selected = get().selectedCalendarIds;
+          set({
+            calendars,
+            selectedCalendarIds: selected ? selected.filter((id) => ids.has(id)) : null,
+          });
+        } catch (e) {
+          console.error(e);
+          set({ error: `Couldn't load your calendars (${describeError(e)}).` });
+        }
+      },
+
+      setCalendarSelected: (calendarId, selected) => {
+        const { calendars, selectedCalendarIds } = get();
+        if (!calendars) return;
+        // First change: start from what's currently shown (Google's own choice).
+        const current =
+          selectedCalendarIds ??
+          calendars.filter((c) => c.shownInGoogle).map((c) => c.id);
+        const next = selected
+          ? [...new Set([...current, calendarId])]
+          : current.filter((id) => id !== calendarId);
+        set({ selectedCalendarIds: next });
+        // Ask Google again with the new set, after any request already running.
+        (async () => {
+          if (inFlight) await inFlight;
+          set({ fetchedAt: null });
+          await get().refreshIfStale();
+        })().catch(console.error);
       },
 
       refreshIfStale: async (now = new Date()) => {
@@ -130,7 +208,13 @@ export const useCalendarStore = create<CalendarState>()(
         if (fresh || inFlight) return;
         inFlight = (async () => {
           try {
-            const event = await calendarService.fetchCurrentEvent(now);
+            // First launch with list access: load the list so sub-calendars count.
+            if (get().canListCalendars && !get().calendars) await get().loadCalendars();
+            const { canListCalendars, calendars, selectedCalendarIds } = get();
+            const event = await calendarService.fetchCurrentEvent(
+              calendarsToQuery(canListCalendars ? calendars : null, selectedCalendarIds),
+              now,
+            );
             set({ currentEvent: event, fetchedAt: Date.now(), error: null });
           } catch (e) {
             console.error(e);
@@ -153,6 +237,9 @@ export const useCalendarStore = create<CalendarState>()(
         set({
           status: "unknown",
           email: null,
+          canListCalendars: false,
+          calendars: null,
+          selectedCalendarIds: null,
           showOnHome: true,
           currentEvent: null,
           fetchedAt: null,
@@ -162,7 +249,11 @@ export const useCalendarStore = create<CalendarState>()(
     {
       name: "flowstate-calendar",
       storage: createJSONStorage(() => calendarStorage),
-      partialize: (state) => ({ showOnHome: state.showOnHome }),
+      partialize: (state) => ({
+        showOnHome: state.showOnHome,
+        calendars: state.calendars,
+        selectedCalendarIds: state.selectedCalendarIds,
+      }),
     },
   ),
 );

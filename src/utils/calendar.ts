@@ -1,5 +1,5 @@
 import { colors } from "@/constants/theme";
-import type { CalendarEvent } from "@/types/calendar";
+import type { CalendarEvent, GoogleCalendarInfo } from "@/types/calendar";
 
 /** The subset of a Google Calendar API event we request (`fields=`). */
 export interface GoogleCalendarEvent {
@@ -30,28 +30,67 @@ const GOOGLE_EVENT_COLORS: Record<string, string> = {
   "11": "#D50000",
 };
 
+/** An event plus the colour of the calendar it came from. */
+export interface SourcedEvent {
+  event: GoogleCalendarEvent;
+  /** Used when the event has no colour of its own. */
+  calendarColor?: string;
+  /** Keeps ids unique across calendars. */
+  calendarId?: string;
+}
+
 /**
- * The event happening at `now`: timed (not all-day), not marked "free",
- * not declined. If several overlap, the one ending soonest.
+ * The calendars to ask about. Without calendar-list access (or before the list
+ * has loaded) that is just the primary calendar. Otherwise the user's choice,
+ * or by default the calendars turned on in Google Calendar itself.
+ */
+export function calendarsToQuery(
+  calendars: GoogleCalendarInfo[] | null,
+  selectedIds: string[] | null,
+): { id: string; color?: string }[] {
+  if (!calendars) return [{ id: "primary" }];
+  const chosen = selectedIds
+    ? calendars.filter((c) => selectedIds.includes(c.id))
+    : calendars.filter((c) => c.shownInGoogle);
+  return chosen.map((c) => ({ id: c.id, color: c.color }));
+}
+
+/** Whether a calendar's switch in Settings is on. */
+export function isCalendarSelected(
+  calendar: GoogleCalendarInfo,
+  selectedIds: string[] | null,
+): boolean {
+  return selectedIds ? selectedIds.includes(calendar.id) : calendar.shownInGoogle;
+}
+
+/**
+ * The event happening at `now`, across all given calendars: timed (not
+ * all-day), not marked "free", not declined. If several overlap, the one
+ * ending soonest.
  */
 export function pickCurrentEvent(
-  items: GoogleCalendarEvent[],
+  items: (GoogleCalendarEvent | SourcedEvent)[],
   now: Date,
 ): CalendarEvent | null {
   const t = now.getTime();
   const candidates = items
-    .filter((e) => e.start.dateTime && e.end.dateTime)
-    .filter((e) => e.transparency !== "transparent")
+    .map((item): SourcedEvent => ("event" in item ? item : { event: item }))
+    .filter(({ event: e }) => e.start.dateTime && e.end.dateTime)
+    .filter(({ event: e }) => e.transparency !== "transparent")
     .filter(
-      (e) => !e.attendees?.some((a) => a.self && a.responseStatus === "declined"),
+      ({ event: e }) =>
+        !e.attendees?.some((a) => a.self && a.responseStatus === "declined"),
     )
     .map(
-      (e): CalendarEvent => ({
-        id: e.id,
+      ({ event: e, calendarColor, calendarId }): CalendarEvent => ({
+        id: calendarId ? `${calendarId}:${e.id}` : e.id,
         title: e.summary?.trim() || "(No title)",
         start: e.start.dateTime!,
         end: e.end.dateTime!,
-        color: (e.colorId && GOOGLE_EVENT_COLORS[e.colorId]) || colors.count,
+        color:
+          (e.colorId && GOOGLE_EVENT_COLORS[e.colorId]) ||
+          calendarColor ||
+          colors.count,
         location: e.location,
       }),
     )

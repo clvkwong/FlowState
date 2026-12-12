@@ -30,28 +30,43 @@ sequenceDiagram
     participant API as Google Calendar API
 
     U->>S: Connect Google Calendar
-    S->>G: signIn (scope calendar.events.readonly)
+    S->>G: signIn (scopes calendar.events.readonly,<br/>calendar.calendarlist.readonly)
     G-->>U: Google consent screen
     U-->>G: Allow
     G-->>S: Google account email
     Note over G: SDK keeps the session and<br/>refreshes access tokens
     S->>G: getTokens()
     G-->>S: access token
-    S->>API: GET events (timeMin=now, timeMax=now+1 min)
+    S->>API: GET calendarList
+    API-->>S: calendars (names, colours, shown in Google?)
+    S->>API: GET events on each chosen calendar (timeMin=now, timeMax=now+1 min)
     API-->>S: events
     S-->>U: "Connected · now: Design review"
 ```
+
+## Which calendars
+
+Settings lists the user's Google calendars (hidden ones left out) with a switch
+each. Until the user changes one, the calendars turned on in Google Calendar's
+own sidebar are on. The Now card asks Google about each calendar that's on, so
+every 5 minutes there is one request per chosen calendar. A calendar that
+fails (for example, deleted since) is skipped.
+
+Connections made before calendar choice only granted
+`calendar.events.readonly`. They keep working on the primary calendar, and
+Settings offers "Choose calendars", which asks Google for the calendar-list
+permission once.
 
 ## Pieces
 
 | Piece | Does |
 | --- | --- |
-| `services/calendarService.ts` | Google Sign-In (`connect`, silent `restore`, `disconnect`) and `fetchCurrentEvent`: one `events.list` call on the primary calendar for `[now, now + 1 min)` |
-| `utils/calendar.ts` | `pickCurrentEvent`: drop all-day, "free" and declined events; if several overlap, take the one ending soonest |
-| `stores/calendarStore.ts` | Status, Google email, current event, when it was fetched. Persists only the "Show on Home" switch |
+| `services/calendarService.ts` | Google Sign-In (`connect`, silent `restore`, `grantCalendarList`, `disconnect`), `listCalendars` (`calendarList.list`) and `fetchCurrentEvent`: one `events.list` call per chosen calendar for `[now, now + 1 min)`, merged |
+| `utils/calendar.ts` | `calendarsToQuery` (which calendars to ask about) and `pickCurrentEvent`: drop all-day, "free" and declined events; if several overlap across calendars, take the one ending soonest. Events without their own colour use their calendar's |
+| `stores/calendarStore.ts` | Status, Google email, calendar list, chosen calendars, current event, when it was fetched. Persists the "Show on Home" switch, the calendar list and the chosen calendars |
 | `hooks/useCurrentCalendarEvent.ts` | Restores the Google session once per launch; re-fetches when stale (5 min, or the event ended) and on app foreground |
 | `components/CalendarNowCard.tsx` | The card |
-| `app/(app)/settings.tsx` | Connect / Disconnect, "Show on Home" switch |
+| `app/(app)/settings.tsx` | Connect / Disconnect, "Show on Home" switch, a switch per calendar |
 
 - **No tokens stored by FlowState.** The native Google Sign-In SDK keeps the
   session and refreshes the access token (`getTokens`).
@@ -63,7 +78,8 @@ sequenceDiagram
 
 1. In a Google Cloud project, enable the **Google Calendar API**.
 2. OAuth consent screen: add the scope
-   `https://www.googleapis.com/auth/calendar.events.readonly`, and add test
+   `https://www.googleapis.com/auth/calendar.events.readonly` and
+   `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, and add test
    users while the app is in testing.
 3. Create OAuth client IDs:
    - **Web** client: its ID goes in `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
