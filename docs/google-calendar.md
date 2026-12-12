@@ -78,3 +78,21 @@ sequenceDiagram
 
 Without these values, Settings shows "Not set up in this build" and Home never
 shows the card.
+
+## Release builds
+
+- Release builds (`yarn ios:release`, `yarn android:release`) bundle JS in
+  production mode, so they read only `.env.production.local`, `.env.local`,
+  `.env.production` and `.env`. Values kept only in `.env.development*` are
+  missing from release builds ("Not set up in this build").
+- `GOOGLE_IOS_URL_SCHEME` is read by `app.config.js` at prebuild time. After
+  changing it, or the iOS bundle ID, run `npx expo prebuild --clean` before
+  building again.
+- The iOS OAuth client must be for the current bundle ID
+  (`app.emergence.flowstate`). A client made for an older bundle ID needs to be
+  replaced, with both iOS values updated.
+- Android debug and release builds made by `expo run:android` are both signed
+  with `android/app/debug.keystore`, so the Android client needs that
+  keystore's SHA-1. Check it with
+  `npx @react-native-google-signin/config-doctor --apk-path <apk>`.
+- If connecting fails, Settings shows the Google error code under the card.

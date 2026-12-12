@@ -7,6 +7,16 @@ import { getCalendarPersistKey } from "@/storage/persistKeys";
 import type { CalendarEvent } from "@/types/calendar";
 import { hasEnded } from "@/utils/calendar";
 
+/** Short, user-visible reason so release builds (no console) show what failed. */
+function describeError(e: unknown): string {
+  if (e && typeof e === "object") {
+    const { code, message } = e as { code?: unknown; message?: unknown };
+    if (code !== undefined) return `code ${String(code)}`;
+    if (typeof message === "string") return message;
+  }
+  return String(e);
+}
+
 /**
  * Google Calendar connection + the event happening right now.
  *
@@ -71,7 +81,11 @@ export const useCalendarStore = create<CalendarState>()(
           set({ status: email ? "connected" : "disconnected", email });
         } catch (e) {
           console.error(e);
-          set({ status: "disconnected", email: null });
+          set({
+            status: "disconnected",
+            email: null,
+            error: `Google session couldn't be restored (${describeError(e)}).`,
+          });
         }
       },
 
@@ -89,7 +103,7 @@ export const useCalendarStore = create<CalendarState>()(
           console.error(e);
           set({
             status: "disconnected",
-            error: "Couldn't connect to Google. Try again.",
+            error: `Couldn't connect to Google (${describeError(e)}). Try again.`,
           });
         }
       },
@@ -121,7 +135,11 @@ export const useCalendarStore = create<CalendarState>()(
           } catch (e) {
             console.error(e);
             // Keep showing nothing rather than a stale event; retry later.
-            set({ currentEvent: null, fetchedAt: Date.now() });
+            set({
+              currentEvent: null,
+              fetchedAt: Date.now(),
+              error: `Couldn't read your calendar (${describeError(e)}).`,
+            });
           } finally {
             inFlight = null;
           }
