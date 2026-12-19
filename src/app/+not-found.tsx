@@ -8,7 +8,7 @@ export default function NotFoundScreen() {
       <Stack.Screen options={{ title: 'Not found' }} />
       <View style={styles.container}>
         <Text style={styles.title}>Page not found</Text>
-        <Link href="/(app)">
+        <Link href="/">
           <Text style={styles.link}>Go home</Text>
         </Link>
       </View>

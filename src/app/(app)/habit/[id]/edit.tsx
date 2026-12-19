@@ -45,7 +45,7 @@ export default function EditHabitScreen() {
     if (!user) return;
     await deleteHabit(user.uid, habit.id);
     await deleteLogsForHabitRemote(user.uid, habit.id);
-    router.replace('/(app)');
+    router.replace('/');
   };
 
   return (

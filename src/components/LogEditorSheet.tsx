@@ -3,6 +3,7 @@ import {
   Alert,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -262,7 +263,7 @@ function DayPicker({
   onAccent,
   onPick,
 }: DayPickerProps) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const days = useMemo(
     () => getPastDateStrings(PICKER_DAYS, parseDateString(today)),
     [today],

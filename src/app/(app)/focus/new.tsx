@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -57,7 +58,7 @@ export default function NewFocusSessionScreen() {
   const [typing, setTyping] = useState(false);
   const [hoursText, setHoursText] = useState("");
   const [minutesText, setMinutesText] = useState("");
-  const minutesRef = useRef<TextInput>(null);
+  const minutesRef = useRef<TextInputInstance>(null);
   const typedMinutes = parseTypedFocusMinutes(hoursText, minutesText);
 
   const openTimeEditor = () => {

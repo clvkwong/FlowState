@@ -13,7 +13,7 @@ Habit tracker mobile app — check, count, and routine habits with Firebase sync
 1. **Install dependencies**
 
    ```bash
-   npm install
+   yarn install
    ```
 
 2. **Configure Firebase**
@@ -60,10 +60,11 @@ Habit tracker mobile app — check, count, and routine habits with Firebase sync
 
 | Command | Description |
 |---------|-------------|
-| `npm start` | Start Expo dev server |
-| `npm run ios` | Run on iOS simulator |
-| `npm run android` | Run on Android emulator |
-| `npm run web` | Run in browser (limited — MMKV/native auth differ on web) |
+| `yarn start` | Start Expo dev server |
+| `yarn ios` | Run on iOS simulator |
+| `yarn ios:release` | Release build on a connected iPhone |
+| `yarn android` | Run on Android emulator |
+| `yarn web` | Run in browser (limited — MMKV/native auth differ on web) |
 
 ## Habit types
 

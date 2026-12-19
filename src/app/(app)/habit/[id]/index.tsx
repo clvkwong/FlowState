@@ -90,7 +90,7 @@ export default function HabitDetailScreen() {
 
   const deleting = deletingId === habit.id;
   const confirmDelete = () =>
-    confirmDeleteHabit(habit, () => router.replace("/(app)"));
+    confirmDeleteHabit(habit, () => router.replace("/"));
 
   const header = (
     <View>

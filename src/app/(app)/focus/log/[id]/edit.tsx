@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -66,7 +67,7 @@ function EditForm({ session }: { session: FocusSession }) {
   const [typing, setTyping] = useState(false);
   const [hoursText, setHoursText] = useState("");
   const [minutesText, setMinutesText] = useState("");
-  const minutesRef = useRef<TextInput>(null);
+  const minutesRef = useRef<TextInputInstance>(null);
   const typedSeconds =
     (Number(hoursText || "0") * 60 + Number(minutesText || "0")) * 60;
   const typedValid = Number.isFinite(typedSeconds) && typedSeconds > 0;
@@ -335,12 +336,12 @@ function EditForm({ session }: { session: FocusSession }) {
 function StepButton({
   icon,
   label,
-  disabled,
+  disabled = false,
   onPress,
 }: {
   icon: "add" | "remove";
   label: string;
-  disabled: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (

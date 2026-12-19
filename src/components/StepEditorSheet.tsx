@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -64,7 +65,7 @@ export function StepEditorSheet({
   const [error, setError] = useState("");
   const [minutesText, setMinutesText] = useState("");
   const [secondsText, setSecondsText] = useState("");
-  const secondsRef = useRef<TextInput>(null);
+  const secondsRef = useRef<TextInputInstance>(null);
 
   const stepId = step?.id;
   useEffect(() => {
