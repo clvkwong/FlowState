@@ -46,6 +46,10 @@ export function SwipeActionsRow({
       rightThreshold={ACTION_WIDTH / 2}
       overshootRight={false}
       containerStyle={[styles.container, { borderRadius }]}
+      // The actions are always mounted behind the row. Done cards use a
+      // see-through tint, so give the row an opaque page-colored backing or
+      // the buttons show through while the row is closed.
+      childrenContainerStyle={[styles.rowBacking, { borderRadius }]}
       onSwipeableWillOpen={() => {
         if (ref.current) onOpen?.(ref.current);
       }}
@@ -120,6 +124,9 @@ function SwipeAction({
 const styles = StyleSheet.create({
   container: {
     overflow: "hidden",
+  },
+  rowBacking: {
+    backgroundColor: colors.background,
   },
   actions: {
     flexDirection: "row",
