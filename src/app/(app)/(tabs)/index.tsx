@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useRouter, useSegments } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -43,6 +51,7 @@ import { WeekStrip } from "@/components/WeekStrip";
 import { useDeleteHabit } from "@/hooks/useDeleteHabit";
 import { useCurrentCalendarEvent } from "@/hooks/useCurrentCalendarEvent";
 import { useNow } from "@/hooks/useNow";
+import { useRefreshHabits } from "@/hooks/useRefreshHabits";
 import type { Habit } from "@/types/habit";
 
 // Let the sheet's dismiss animation finish before navigating or showing an
@@ -90,6 +99,7 @@ export default function HomeScreen() {
   const [actionHabitId, setActionHabitId] = useState<string | null>(null);
   const actionHabit = habits.find((h) => h.id === actionHabitId) ?? null;
   const { confirmDelete } = useDeleteHabit();
+  const { refreshing, refresh } = useRefreshHabits();
   // Only one swiped-open row at a time.
   const openRow = useRef<SwipeableMethods | null>(null);
   const handleRowOpen = (row: SwipeableMethods) => {
@@ -288,10 +298,23 @@ export default function HomeScreen() {
     </View>
   );
 
+  const refreshControl = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={refresh}
+      tintColor={colors.textPrimary}
+      colors={[colors.textPrimary]}
+      progressBackgroundColor={colors.primary}
+    />
+  );
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       {habits.length === 0 ? (
-        <View style={styles.flex}>
+        <ScrollView
+          contentContainerStyle={styles.emptyScroll}
+          refreshControl={refreshControl}
+        >
           {header}
           <View style={styles.empty}>
             <Text style={styles.emptyEmoji}>⚡</Text>
@@ -303,7 +326,7 @@ export default function HomeScreen() {
               <Text style={styles.emptyCtaText}>Create Habit</Text>
             </Pressable>
           </View>
-        </View>
+        </ScrollView>
       ) : (
         <FlatList
           data={rows}
@@ -322,6 +345,7 @@ export default function HomeScreen() {
             </View>
           }
           onScrollBeginDrag={closeOpenRow}
+          refreshControl={refreshControl}
           renderItem={({ item }) => {
             if (item.kind === "earlier") {
               return (
@@ -396,8 +420,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  flex: {
-    flex: 1,
+  emptyScroll: {
+    flexGrow: 1,
     paddingHorizontal: 20,
   },
   // Tight vertical rhythm: header + calendar + summary must leave room for
