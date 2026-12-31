@@ -4,7 +4,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
-  getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   updateDoc,
@@ -66,9 +66,10 @@ function docToHabit(id: string, data: Record<string, unknown>): Habit {
   };
 }
 
+/** Server only: offline, getDocs would return an empty cache and wipe the store. */
 export async function fetchHabits(userId: string): Promise<Habit[]> {
   const q = query(collection(db, "habits"), where("userId", "==", userId));
-  const snapshot = await getDocs(q);
+  const snapshot = await getDocsFromServer(q);
   return snapshot.docs
     .map((d) => docToHabit(d.id, d.data()))
     .sort(compareHabits);

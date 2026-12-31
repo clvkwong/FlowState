@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { User } from "firebase/auth";
 
 import * as authService from "@/services/authService";
-import { hydrateUserData } from "@/services/hydrateService";
+import { fetchHabitData, hydrateUserData } from "@/services/hydrateService";
 import {
   rehydrateHabitStore,
   useHabitStore,
@@ -39,6 +39,8 @@ interface AuthState {
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   hydrateFromFirestore: (userId: string) => Promise<void>;
+  /** Re-reads habits + logs from Firestore (pull-to-refresh on Home). */
+  refreshHabitData: () => Promise<void>;
   restoreFromMMKV: () => Promise<void>;
 }
 
@@ -54,6 +56,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     useHabitStore.getState().hydrateFromDB(habits);
     useLogStore.getState().hydrateFromDB(logs);
     useFocusStore.getState().hydrateFromDB(focusSessions);
+  },
+  refreshHabitData: async () => {
+    const userId = get().user?.uid;
+    if (!userId) return;
+    for (;;) {
+      const habitsBefore = useHabitStore.getState().habits;
+      const logsBefore = useLogStore.getState().logs;
+      const { habits, logs } = await fetchHabitData(userId);
+      // Signed out (or switched user) while fetching: drop the result.
+      if (get().user?.uid !== userId) return;
+      // A habit was logged or edited while fetching, so the result may predate
+      // it. Read again rather than overwrite the newer local change.
+      if (
+        useHabitStore.getState().habits !== habitsBefore ||
+        useLogStore.getState().logs !== logsBefore
+      ) {
+        continue;
+      }
+      useHabitStore.getState().hydrateFromDB(habits);
+      useLogStore.getState().hydrateFromDB(logs);
+      return;
+    }
   },
   restoreFromMMKV: async () => {
     await Promise.all([

@@ -32,6 +32,7 @@ Plus **Focus mode**: one-off timed sessions on a single task (not a habit, never
 
 - **On explicit sign-in / sign-up**: fetch all user data from Firestore once. Overwrite local Zustand stores.
 - **On auth session restore** (app relaunch): rehydrate Zustand stores from MMKV — no Firestore read.
+- **On pull-to-refresh** (Home): re-fetch habits and habit logs from Firestore and overwrite their stores (`refreshHabitData` in `authStore`). Focus sessions are not re-fetched. If the fetch fails, local data is kept. Full fetches use `getDocsFromServer`, because offline `getDocs` returns an empty cache.
 - **No real-time listeners**. Do not use onSnapshot or subscribe to live updates.
 - **Google Calendar** is not stored in Firestore. The current event is fetched from the Calendar API (one request per chosen calendar, merged) when the cached answer is stale (5 min, or the event ended) and on app foreground.
 - **Mutations**: write to Firestore first, then update local Zustand store on success (MMKV persist follows automatically).
@@ -39,7 +40,7 @@ Plus **Focus mode**: one-off timed sessions on a single task (not a habit, never
 
 ### State
 
-- All app state lives in Zustand. Firebase is the source of truth but is only read on explicit sign-in.
+- All app state lives in Zustand. Firebase is the source of truth but is only read on explicit sign-in or pull-to-refresh.
 - Separate stores: `authStore`, `habitStore`, `logStore`, `focusStore`, `calendarStore`
 - `calendarStore` persists the "Show on Home" switch, the calendar list and the chosen calendar ids; the Google session lives in the native Google Sign-In SDK
 - `habitStore`, `logStore` and `focusStore` use Zustand `persist` with MMKV, scoped per `userId`

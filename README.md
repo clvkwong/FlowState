@@ -53,7 +53,7 @@ Habit tracker mobile app — check, count, and routine habits with Firebase sync
 
 - **Firebase Auth** — email/password sessions persisted via MMKV
 - **Firestore** — source of truth for `habits` and `habitLogs` collections
-- **Zustand + MMKV** — habits/logs cached locally; Firestore fetch only on explicit sign-in/sign-up
+- **Zustand + MMKV** — habits/logs cached locally; Firestore fetch only on explicit sign-in/sign-up or pull-to-refresh on Home
 - **Session restore** — app relaunch rehydrates from MMKV without a Firestore read
 
 ## Scripts

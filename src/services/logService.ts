@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   updateDoc,
@@ -37,9 +38,10 @@ function docToLog(id: string, data: Record<string, unknown>): HabitLog {
   };
 }
 
+/** Server only: offline, getDocs would return an empty cache and wipe the store. */
 export async function fetchLogs(userId: string): Promise<HabitLog[]> {
   const q = query(collection(db, "habitLogs"), where("userId", "==", userId));
-  const snapshot = await getDocs(q);
+  const snapshot = await getDocsFromServer(q);
   return snapshot.docs.map((d) => docToLog(d.id, d.data()));
 }
 
